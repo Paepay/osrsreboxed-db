@@ -119,6 +119,12 @@ class ParsedSubtableAccess:
     roll_count_weights: List[Dict[str, int]] = field(default_factory=list)
     unresolved_roll_count: bool = False
 
+    @property
+    def every_kill(self) -> bool:
+        """Rolled on every kill, beside the main roll rather than as a slot in it
+        (Gorak's ``{{GemDropTable|1|...}}``)."""
+        return self.numerator >= self.denominator
+
 
 @dataclass
 class ParsedDropTable:
@@ -1159,10 +1165,10 @@ def parse_drop_version_names(wikitext: str) -> List[str]:
 
 DROP_TABLE_HEADING = re.compile(r"^==\s*(Drop table \d+|Drops)\s*==[ \t]*$", re.M)
 # Fallback for pages that qualify the heading ("Drops (MVP/Solo)", "Members'
-# worlds drops"). Only used when the strict heading matches nothing, so pages
-# that already parse are untouched.
+# worlds drops", Gorak's "Gorak gem drop table"). Only used when the strict
+# heading matches nothing, so pages that already parse are untouched.
 LOOSE_DROP_TABLE_HEADING = re.compile(
-    r"^==\s*([^=\n]*\bdrops\b[^=\n]*?)\s*==[ \t]*$", re.I | re.M
+    r"^==\s*([^=\n]*\bdrop(?:s|\s+table)\b[^=\n]*?)\s*==[ \t]*$", re.I | re.M
 )
 LEVEL_2_HEADING = re.compile(r"^==[^=].*==", re.M)
 DROP_VARIANT_HEADING = re.compile(r"^={3}(?!=)\s*(.+?)\s*={3}(?!=)[ \t]*$", re.M)
@@ -1218,6 +1224,27 @@ def _without_game_mode_subsections(body: str) -> str:
     return body
 
 
+def _drop_version_ids(ids_by_version: Dict[str, List[int]], version: str) -> List[int]:
+    """The IDs behind one drop version.
+
+    An infobox can list several drop versions for the same IDs (Gorak's
+    ``dropversion = Gems,Full``: every gorak rolls one table or the other).
+    Only a caller that found a section for one of those versions splits the
+    value, so a page whose headings name no part of it keeps it whole.
+    """
+    if version in ids_by_version:
+        return ids_by_version[version]
+    return sorted(
+        {
+            npc_id
+            for name, ids in ids_by_version.items()
+            if "," in name
+            and version.lower() in (part.strip().lower() for part in name.split(","))
+            for npc_id in ids
+        }
+    )
+
+
 def _version_drop_sections(
     wikitext: str, strict_sections: List[Tuple[str, str]]
 ) -> List[Tuple[str, str, str]]:
@@ -1246,7 +1273,7 @@ def _version_drop_sections(
         if len(versions) != 1:
             continue
         (version,) = versions
-        if version in ids_by_version and version not in taken:
+        if _drop_version_ids(ids_by_version, version) and version not in taken:
             found.append((match.group(1).strip(), version, body))
     return found
 
@@ -1896,6 +1923,11 @@ def _sibling_roll_count(body: str, params: Dict[str, str], names: List[str]) -> 
     return 1
 
 
+def _always_fraction(chance: str) -> Optional[Tuple[int, int]]:
+    """A table rolled on every kill: Gorak's ``{{GemDropTable|1|...}}``."""
+    return (1, 1) if chance.strip().lower() in ("1", "always") else None
+
+
 def _parse_subtable_accesses(body: str) -> List[ParsedSubtableAccess]:
     accesses: List[ParsedSubtableAccess] = []
 
@@ -1976,7 +2008,11 @@ def _parse_subtable_accesses(body: str) -> List[ParsedSubtableAccess]:
         for template_name in template_names:
             for raw, params in extract_templates(body, template_name):
                 chance = params.get("_0", "").strip() or raw.split("|")[0].strip()
-                fraction = _first_fraction(chance) or _first_fraction(raw)
+                fraction = (
+                    _first_fraction(chance)
+                    or _always_fraction(chance)
+                    or _first_fraction(raw)
+                )
                 if fraction:
                     accesses.append(
                         ParsedSubtableAccess(
@@ -2254,7 +2290,7 @@ def parse_all_drop_tables(
         own_ids = {
             npc_id
             for _, version, _ in version_sections
-            for npc_id in npc_ids_by_table[version]
+            for npc_id in _drop_version_ids(npc_ids_by_table, version)
         }
         for table in tables[: -len(version_sections)]:
             table.npc_ids = [i for i in table.npc_ids if i not in own_ids]
