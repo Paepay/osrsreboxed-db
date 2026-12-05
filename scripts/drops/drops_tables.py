@@ -856,7 +856,7 @@ def build_table_spec(
         main_entries, replacement_weight = _apply_currency_replacements(main_entries)
         used = (
             sum(entry.weight or 0 for entry in main_entries)
-            + sum(access.numerator for access in accesses)
+            + sum(access.numerator for access in accesses if not access.every_kill)
             - replacement_weight
         )
         main_max_roll = max(main_max_roll, used)
@@ -1103,6 +1103,9 @@ def build_table_json(spec: DropTableSpec) -> Dict:
                     "out_of": access.denominator,
                     "rarity": _rarity(access.numerator, access.denominator),
                     "section": access.subsection or None,
+                    # Not a slot in the main pool: a 1/1 slot there would only
+                    # take the pool's other rows' share.
+                    "separate_roll": True if access.every_kill else None,
                     "roll_count_weights": access.roll_count_weights or None,
                     "unresolved_roll_count": (
                         True if access.unresolved_roll_count else None

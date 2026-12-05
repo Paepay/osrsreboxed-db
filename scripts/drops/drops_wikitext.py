@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from scripts.drops.reward_chain import parse_reward_policy
 
@@ -117,6 +117,12 @@ class ParsedSubtableAccess:
     rolls: int = 1
     roll_count_weights: List[Dict[str, int]] = field(default_factory=list)
     unresolved_roll_count: bool = False
+
+    @property
+    def every_kill(self) -> bool:
+        """Rolled on every kill, beside the main roll rather than as a slot in it
+        (Gorak's ``{{GemDropTable|1|...}}``)."""
+        return self.numerator >= self.denominator
 
 
 @dataclass
@@ -1153,10 +1159,10 @@ def parse_drop_version_names(wikitext: str) -> List[str]:
 
 DROP_TABLE_HEADING = re.compile(r"^==\s*(Drop table \d+|Drops)\s*==[ \t]*$", re.M)
 # Fallback for pages that qualify the heading ("Drops (MVP/Solo)", "Members'
-# worlds drops"). Only used when the strict heading matches nothing, so pages
-# that already parse are untouched.
+# worlds drops", Gorak's "Gorak gem drop table"). Only used when the strict
+# heading matches nothing, so pages that already parse are untouched.
 LOOSE_DROP_TABLE_HEADING = re.compile(
-    r"^==\s*([^=\n]*\bdrops\b[^=\n]*?)\s*==[ \t]*$", re.I | re.M
+    r"^==\s*([^=\n]*\bdrop(?:s|\s+table)\b[^=\n]*?)\s*==[ \t]*$", re.I | re.M
 )
 LEVEL_2_HEADING = re.compile(r"^==[^=].*==", re.M)
 DROP_VARIANT_HEADING = re.compile(r"^={3}(?!=)\s*(.+?)\s*={3}(?!=)[ \t]*$", re.M)
@@ -1187,6 +1193,90 @@ def _parse_drop_table_sections(wikitext: str) -> Tuple[List[Tuple[str, str]], bo
             end = next_heading.start() if next_heading else len(wikitext)
         sections.append((match.group(1).strip(), wikitext[start:end]))
     return sections, strict
+
+
+# A subsection of rows only a game mode other than the normal worlds drops.
+GAME_MODE_HEADING = re.compile(r"\b(?:deadman|league)", re.I)
+
+
+def _drop_head_versions(body: str) -> Set[str]:
+    """The ``dropversion`` values the table headers in a body name."""
+    return {
+        params["dropversion"].strip()
+        for _, params in extract_templates(body, "DropsTableHead")
+        if params.get("dropversion", "").strip()
+    }
+
+
+def _without_game_mode_subsections(body: str) -> str:
+    """Leave out subsections such as ``===Deadman mode===``."""
+    headings = list(DROP_SUBSECTION_HEADING.finditer(body))
+    ends = [match.start() for match in headings[1:]] + [len(body)]
+    for match, end in reversed(list(zip(headings, ends))):
+        if GAME_MODE_HEADING.search(match.group(1)):
+            body = body[: match.start()] + body[end:]
+    return body
+
+
+def _drop_version_ids(ids_by_version: Dict[str, List[int]], version: str) -> List[int]:
+    """The IDs behind one drop version.
+
+    An infobox can list several drop versions for the same IDs (Gorak's
+    ``dropversion = Gems,Full``: every gorak rolls one table or the other).
+    Only a caller that found a section for one of those versions splits the
+    value, so a page whose headings name no part of it keeps it whole.
+    """
+    if version in ids_by_version:
+        return ids_by_version[version]
+    return sorted(
+        {
+            npc_id
+            for name, ids in ids_by_version.items()
+            if "," in name
+            and version.lower() in (part.strip().lower() for part in name.split(","))
+            for npc_id in ids
+        }
+    )
+
+
+def _version_drop_sections(
+    wikitext: str, strict_sections: List[Tuple[str, str]]
+) -> List[Tuple[str, str, str]]:
+    """Drop sections beside ``==Drops==`` that are another drop version's table.
+
+    The black dragon keeps its ordinary table under ``==Drops==`` and the
+    Wilderness Slayer Cave's under ``==Wilderness Slayer Cave drops==``. Only a
+    section whose table headers all name one infobox drop version counts, and
+    only when ``==Drops==`` names that version nowhere: a quest-only or
+    location note under its own heading declares neither.
+
+    :param wikitext: Raw wikitext of the whole page.
+    :param strict_sections: The page's plain ``==Drops==`` sections.
+    :return: (heading, drop version, body) for each such section.
+    """
+    ids_by_version = parse_npc_ids_by_drop_table(wikitext)
+    taken = set().union(*(_drop_head_versions(body) for _, body in strict_sections))
+    found = []
+    for match in LOOSE_DROP_TABLE_HEADING.finditer(wikitext):
+        if DROP_TABLE_HEADING.match(match.group(0)):
+            continue
+        next_heading = LEVEL_2_HEADING.search(wikitext, match.end())
+        end = next_heading.start() if next_heading else len(wikitext)
+        body = _without_game_mode_subsections(wikitext[match.end() : end])
+        versions = _drop_head_versions(body)
+        if len(versions) != 1:
+            continue
+        (version,) = versions
+        # Pin line: only a part of a combined dropversion (Gorak's Gems,Full).
+        # A whole dropversion with its own section (the black dragon's
+        # Wilderness Slayer Cave) arrives with master's cave pool export.
+        if (
+            version not in ids_by_version
+            and _drop_version_ids(ids_by_version, version)
+            and version not in taken
+        ):
+            found.append((match.group(1).strip(), version, body))
+    return found
 
 
 DROP_ROW_TEMPLATE = re.compile(r"\{\{\s*DropsLine", re.I)
@@ -1833,6 +1923,11 @@ def _sibling_roll_count(body: str, params: Dict[str, str], names: List[str]) -> 
     return 1
 
 
+def _always_fraction(chance: str) -> Optional[Tuple[int, int]]:
+    """A table rolled on every kill: Gorak's ``{{GemDropTable|1|...}}``."""
+    return (1, 1) if chance.strip().lower() in ("1", "always") else None
+
+
 def _parse_subtable_accesses(body: str) -> List[ParsedSubtableAccess]:
     accesses: List[ParsedSubtableAccess] = []
 
@@ -1913,7 +2008,11 @@ def _parse_subtable_accesses(body: str) -> List[ParsedSubtableAccess]:
         for template_name in template_names:
             for raw, params in extract_templates(body, template_name):
                 chance = params.get("_0", "").strip() or raw.split("|")[0].strip()
-                fraction = _first_fraction(chance) or _first_fraction(raw)
+                fraction = (
+                    _first_fraction(chance)
+                    or _always_fraction(chance)
+                    or _first_fraction(raw)
+                )
                 if fraction:
                     accesses.append(
                         ParsedSubtableAccess(
@@ -2057,13 +2156,22 @@ def parse_all_drop_tables(
     page_vars = collect_page_vars(wikitext)
     perfect_kill_page = bool(PERFECT_KILL_STATEMENT.search(wikitext))
 
-    tables = []
+    planned = []
     for table_name, body in sections:
         if table_name.lower() == "drops":
             variants = parse_drop_variants(body, wikitext)
         else:
             variants = [("", body)]
+        planned.append((table_name, variants))
+    version_sections = (
+        _version_drop_sections(wikitext, sections) if strict_headings else []
+    )
+    planned += [
+        (heading, [(version, body)]) for heading, version, body in version_sections
+    ]
 
+    tables = []
+    for table_name, variants in planned:
         for variant_name, variant_body in variants:
             if variant_name:
                 npc_ids = npc_ids_for_drop_variant(
@@ -2145,6 +2253,15 @@ def parse_all_drop_tables(
                     reward_policy=reward_policy if not variant_name else None,
                 )
             )
+    if version_sections:
+        # A version with a section of its own does not also roll ``==Drops==``.
+        own_ids = {
+            npc_id
+            for _, version, _ in version_sections
+            for npc_id in _drop_version_ids(npc_ids_by_table, version)
+        }
+        for table in tables[: -len(version_sections)]:
+            table.npc_ids = [i for i in table.npc_ids if i not in own_ids]
     if not strict_headings:
         named_ids = set()
         for table in tables:
