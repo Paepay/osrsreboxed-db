@@ -1,6 +1,8 @@
 """Export NPC and quest conversations with stable plugin hook points.
 
 Run with --offline to rebuild from data/dialogues/wiki-pages.json without fetching.
+--refresh-page "Transcript:Name" (repeatable) re-downloads just those cached
+transcripts first; with --offline nothing else is fetched.
 A shop link that names no shop page follows the wiki's redirect for it (a shop page
 that moved); online runs, or --offline --shop-redirects, look those up and save them
 to data/dialogues/shop-redirects.json, which --offline reads.
@@ -24,6 +26,7 @@ from scripts.dialogues.fetch import (
     SHOP_REDIRECT_CACHE,
     fetch,
     fetch_redirects,
+    refresh_pages,
     load_navigation_templates,
     participant_pages,
     read_cache,
@@ -1259,6 +1262,13 @@ def main():
         "--refresh", action="store_true", help="Refresh cached wiki revisions"
     )
     parser.add_argument(
+        "--refresh-page",
+        action="append",
+        default=[],
+        metavar="TITLE",
+        help="Re-download one cached transcript (e.g. 'Transcript:Kuradal'); repeatable",
+    )
+    parser.add_argument(
         "--shop-redirects",
         action="store_true",
         help="With --offline, still ask the wiki where shop links that name no shop redirect",
@@ -1276,6 +1286,8 @@ def main():
             parser.error(
                 "Missing source caches; run online first: " + ", ".join(missing)
             )
+    if args.refresh_page:
+        refresh_pages(args.refresh_page)
     pages = read_cache(CACHE) if args.offline else fetch(refresh=args.refresh)
     nav_templates = load_navigation_templates()
     bindings = json.loads(
