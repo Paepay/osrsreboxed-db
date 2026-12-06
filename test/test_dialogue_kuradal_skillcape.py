@@ -55,6 +55,38 @@ def test_kuradal_has_the_same_three_conditions():
     )
 
 
+def test_while_guthix_sleeps_kuradal_menus_sell_the_cape_like_kuradal():
+    # Transcript:While Guthix Sleeps lists Kuradal's quest=No options without their
+    # dialogue, so corrections.json copies them from her record. The copy kept the stale
+    # purchase after Kuradal's refresh, and Quests-off worlds play the post-quest menu,
+    # so the cape still could not be bought there (#358 follow-up).
+    all_records = records()
+    menu = [
+        step
+        for step in all_records["Kuradal"]["variants"]["standard-dialogue"]
+        if step.get("type") == "choice"
+    ][0]["options"]
+    kuradal = {option["text"]: option for option in menu}
+    wgs = all_records["While Guthix Sleeps"]["variants"]
+    for variant in (
+        "forming-a-fellowship-first-recruitment-talking-to-duradel-talking-to-kuradal",
+        "post-quest-dialogue-talking-to-kuradal",
+    ):
+        (copied,) = [
+            step for step in wgs[variant] if step.get("type") == "choice"
+        ][:1]
+        (option,) = options(copied["options"], OPTION)
+        assert [
+            s["text"] for s in option["steps"] if s.get("type") == "condition"
+        ] == CONDITIONS, variant
+        for entry in copied["options"]:
+            if entry["text"] in kuradal and entry["text"] not in (
+                "So you're filling in for Duradel?",
+                "About Duradel...",
+            ):
+                assert entry == kuradal[entry["text"]], (variant, entry["text"])
+
+
 def test_kuradal_is_cached_from_a_revision_after_the_fix():
     pages = json.loads(
         (config.DATA_PATH / "dialogues" / "wiki-pages.json").read_text(encoding="utf-8")
