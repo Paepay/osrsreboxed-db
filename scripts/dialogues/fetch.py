@@ -287,6 +287,27 @@ def download(names, path, session, refresh=False, with_categories=False):
     return pages
 
 
+def refresh_pages(titles, session=None):
+    """Re-download only these transcripts, each into the cache that holds it.
+
+    A full ``--refresh`` moves every cached revision at once; one stale page
+    (Transcript:Kuradal) can be brought up to date without that churn.
+    """
+    caches = (CACHE, QUEST_CACHE)
+    owners = {}
+    for title in titles:
+        path = next((path for path in caches if title in read_cache(path)), None)
+        if path is None:
+            raise ValueError(f"{title} is in no transcript cache; run online first")
+        owners.setdefault(path, []).append(title)
+    session = session or WikiPageText(API, "").session
+    for path, names in owners.items():
+        download(names, path, session, refresh=True)
+        for name in names:
+            if read_cache(path)[name].get("missing"):
+                raise ValueError(f"{name} no longer exists on the wiki")
+
+
 def fetch(refresh=False):
     categories = {}
     for category in DIALOGUE_CATEGORIES:
