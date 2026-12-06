@@ -1474,7 +1474,7 @@
       "https://github.com/RSPSApp/tsps/commit/6cd09f5bce806b2e0bfd49955a22637e2d81c641"
     ],
     "base_sha256": "3b596f5d9d811013dfd0397dc2b56fd7c2cad4608ffe0d1dd608bdbeea5ac1e5",
-    "audited_sha256": "6c48fd83c21967783592a184871f9adbebf2440769abe637000801ee71f9d816",
+    "audited_sha256": "b47007907fae03b9ab4c48f218c959c5a21119c809246b7337b3eea04bd150f4",
     "changes": [
       {
         "path": [
@@ -1844,9 +1844,6 @@
                       },
                       {
                         "npc": "Okay. Well, if you change it back again, I will be waiting."
-                      },
-                      {
-                        "type": "end"
                       }
                     ]
                   },
@@ -1854,43 +1851,56 @@
                     "text": "Great; I've always wanted one!",
                     "steps": [
                       {
-                        "npc": "Well, come back and see me when you do."
+                        "player": "Great, I've always wanted one!"
                       },
                       {
-                        "type": "end"
+                        "type": "condition",
+                        "text": "If the player does not have at least 99,000 coins:",
+                        "steps": [
+                          {
+                            "player": "But, unfortunately, I don't have enough money with me."
+                          },
+                          {
+                            "npc": "Well, come back and see me when you do."
+                          },
+                          {
+                            "type": "end"
+                          }
+                        ],
+                        "id": "lr8jVv"
+                      },
+                      {
+                        "type": "condition",
+                        "text": "If the player has at least 99,000 coins but not enough inventory space:",
+                        "steps": [
+                          {
+                            "npc": "Unfortunately all Skillcapes are only available with a free hood, it's part of a skill promotion deal; buy one get one free, you know. So you'll need to free up some inventory space before I can sell you one."
+                          },
+                          {
+                            "type": "end"
+                          }
+                        ],
+                        "id": "cxc_HF"
+                      },
+                      {
+                        "type": "condition",
+                        "text": "If the player has at least 99,000 coins and enough inventory space:",
+                        "steps": [
+                          {
+                            "type": "action",
+                            "action": "receive",
+                            "text": "a Slayer cape and hood",
+                            "id": "1tgFkR"
+                          },
+                          {
+                            "npc": "Good hunting, [player name]."
+                          }
+                        ],
+                        "id": "qlsddf"
                       }
                     ]
                   }
                 ]
-              },
-              {
-                "type": "condition",
-                "text": "If the player has at least 99,000 coins but not enough inventory space:",
-                "steps": [
-                  {
-                    "npc": "Unfortunately all Skillcapes are only available with a free hood, it's part of a skill promotion deal; buy one get one free, you know. So you'll need to free up some inventory space before I can sell you one."
-                  },
-                  {
-                    "type": "end"
-                  }
-                ],
-                "id": "WNvjoq"
-              },
-              {
-                "type": "condition",
-                "text": "If the player has at least 99,000 coins and enough inventory space:",
-                "steps": [
-                  {
-                    "type": "action",
-                    "action": "receive",
-                    "text": "a Slayer cape and hood",
-                    "id": "9b1oEJ"
-                  },
-                  {
-                    "npc": "Good hunting, [player name]."
-                  }
-                ],
-                "id": "azQvkc"
               }
             ],
             "id": "gMWHzo"
@@ -2464,9 +2474,6 @@
                       },
                       {
                         "npc": "Okay. Well, if you change it back again, I will be waiting."
-                      },
-                      {
-                        "type": "end"
                       }
                     ]
                   },
@@ -2474,43 +2481,56 @@
                     "text": "Great; I've always wanted one!",
                     "steps": [
                       {
-                        "npc": "Well, come back and see me when you do."
+                        "player": "Great, I've always wanted one!"
                       },
                       {
-                        "type": "end"
+                        "type": "condition",
+                        "text": "If the player does not have at least 99,000 coins:",
+                        "steps": [
+                          {
+                            "player": "But, unfortunately, I don't have enough money with me."
+                          },
+                          {
+                            "npc": "Well, come back and see me when you do."
+                          },
+                          {
+                            "type": "end"
+                          }
+                        ],
+                        "id": "lr8jVv"
+                      },
+                      {
+                        "type": "condition",
+                        "text": "If the player has at least 99,000 coins but not enough inventory space:",
+                        "steps": [
+                          {
+                            "npc": "Unfortunately all Skillcapes are only available with a free hood, it's part of a skill promotion deal; buy one get one free, you know. So you'll need to free up some inventory space before I can sell you one."
+                          },
+                          {
+                            "type": "end"
+                          }
+                        ],
+                        "id": "cxc_HF"
+                      },
+                      {
+                        "type": "condition",
+                        "text": "If the player has at least 99,000 coins and enough inventory space:",
+                        "steps": [
+                          {
+                            "type": "action",
+                            "action": "receive",
+                            "text": "a Slayer cape and hood",
+                            "id": "1tgFkR"
+                          },
+                          {
+                            "npc": "Good hunting, [player name]."
+                          }
+                        ],
+                        "id": "qlsddf"
                       }
                     ]
                   }
                 ]
-              },
-              {
-                "type": "condition",
-                "text": "If the player has at least 99,000 coins but not enough inventory space:",
-                "steps": [
-                  {
-                    "npc": "Unfortunately all Skillcapes are only available with a free hood, it's part of a skill promotion deal; buy one get one free, you know. So you'll need to free up some inventory space before I can sell you one."
-                  },
-                  {
-                    "type": "end"
-                  }
-                ],
-                "id": "WNvjoq"
-              },
-              {
-                "type": "condition",
-                "text": "If the player has at least 99,000 coins and enough inventory space:",
-                "steps": [
-                  {
-                    "type": "action",
-                    "action": "receive",
-                    "text": "a Slayer cape and hood",
-                    "id": "9b1oEJ"
-                  },
-                  {
-                    "npc": "Good hunting, [player name]."
-                  }
-                ],
-                "id": "azQvkc"
               }
             ],
             "id": "gMWHzo"
