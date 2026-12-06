@@ -42,6 +42,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from scripts.drops import included_tables
 from scripts.drops.reward_chain import parse_reward_policy
 
 import mwparserfromhell
@@ -104,6 +105,8 @@ class ParsedDrop:
     group_access_denominator: int = 0
     group_weight_numerator: int = 0
     group_weight_denominator: int = 0
+    # Rows of one exclusive tertiary pool share its name: at most one of them drops.
+    roll_group: str = ""
 
 
 @dataclass
@@ -1267,14 +1270,9 @@ def _version_drop_sections(
         if len(versions) != 1:
             continue
         (version,) = versions
-        # Pin line: only a part of a combined dropversion (Gorak's Gems,Full).
-        # A whole dropversion with its own section (the black dragon's
-        # Wilderness Slayer Cave) arrives with master's cave pool export.
-        if (
-            version not in ids_by_version
-            and _drop_version_ids(ids_by_version, version)
-            and version not in taken
-        ):
+        # A whole dropversion (the black dragon's Wilderness Slayer Cave) or a
+        # part of a combined one (Gorak's Gems,Full).
+        if _drop_version_ids(ids_by_version, version) and version not in taken:
             found.append((match.group(1).strip(), version, body))
     return found
 
@@ -2137,6 +2135,8 @@ def parse_all_drop_tables(
     wikitext: str,
     include_rewards: bool = False,
     unique_templates: Optional[Dict[str, str]] = None,
+    included_templates: Optional[Dict[str, str]] = None,
+    page_title: str = "",
 ) -> List[ParsedDropTable]:
     """Parse every drop table declared on a monster's wiki page.
 
@@ -2173,6 +2173,9 @@ def parse_all_drop_tables(
     tables = []
     for table_name, variants in planned:
         for variant_name, variant_body in variants:
+            variant_body, pools = included_tables.take_exclusive_tertiary(
+                variant_body, included_templates, page_title
+            )
             if variant_name:
                 npc_ids = npc_ids_for_drop_variant(
                     wikitext, variant_name, fallback_npc_ids
@@ -2221,6 +2224,11 @@ def parse_all_drop_tables(
             if perfect_kill_page:
                 # After rarity resolution, which can move rows between sections.
                 drops = [apply_perfect_kill_condition(drop) for drop in drops]
+            for pool_name, heading, rows in pools:
+                for drop in _parse_drops_from_body(f"==={heading}===\n{rows}"):
+                    drop.section = SECTION_TERTIARY
+                    drop.roll_group = pool_name
+                    drops.append(_resolve_drop_rarity(drop, page_vars))
             accesses = _parse_subtable_accesses(variant_body)
             # Only uniform main rolls can be represented by a table-wide count.
             # A Pre-roll row without its own rolls is rolled once per kill whatever the table

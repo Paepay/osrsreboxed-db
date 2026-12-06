@@ -161,6 +161,7 @@ class ResolvedEntry:
     group_access_denominator: int = 0
     group_weight_numerator: int = 0
     group_weight_denominator: int = 0
+    roll_group: str = ""
     # The row's own `rolls` parameter on the Wiki (1 when it has none).
     rolls: int = 1
 
@@ -427,6 +428,7 @@ def _resolve_entry(drop: ParsedDrop, items: ItemIdLookup) -> Optional[ResolvedEn
         group_access_denominator=drop.group_access_denominator,
         group_weight_numerator=drop.group_weight_numerator,
         group_weight_denominator=drop.group_weight_denominator,
+        roll_group=drop.roll_group,
     )
 
     if drop.section == SECTION_GUARANTEED:
@@ -605,6 +607,61 @@ def _build_conditional_groups(
                 access_denominator=access_denominator,
                 entries=normalized,
             )
+        )
+    return remaining, groups
+
+
+def _scale_pool_rates(
+    entries: List[ResolvedEntry], rates: List[Fraction]
+) -> Tuple[List[ResolvedEntry], int]:
+    denominator = 1
+    for rate in rates:
+        denominator = (
+            denominator * rate.denominator // gcd(denominator, rate.denominator)
+        )
+    return [
+        replace(
+            entry,
+            weight=rate.numerator * (denominator // rate.denominator),
+            roll_denominator=denominator,
+            out_of=denominator,
+        )
+        for entry, rate in zip(entries, rates)
+    ], denominator
+
+
+def _build_tertiary_pools(
+    tertiary: List[ResolvedEntry],
+) -> Tuple[List[ResolvedEntry], List[Dict]]:
+    """Export the rows of an exclusive pool as one group: at most one of them drops."""
+    pools: Dict[str, List[ResolvedEntry]] = {}
+    remaining = []
+    for entry in tertiary:
+        if entry.roll_group:
+            pools.setdefault(entry.roll_group, []).append(entry)
+        else:
+            remaining.append(entry)
+
+    groups = []
+    for name, entries in pools.items():
+        # Each row's rate is its unconditional chance; together they are the access chance.
+        rates = [Fraction(entry.rarity_raw) for entry in entries]
+        access = sum(rates, Fraction(0))
+        if not 0 < access <= 1:
+            raise ValueError(f"Invalid exclusive tertiary pool probability: {name}")
+        normalized, denominator = _scale_pool_rates(entries, rates)
+        groups.append(
+            {
+                "type": "exclusive",
+                "source_access": {
+                    "weight": access.numerator,
+                    "out_of": access.denominator,
+                },
+                "entries": [
+                    _entry_json(replace(entry, roll_group=""), out_of=denominator)
+                    for entry in normalized
+                ],
+            }
         )
     return remaining, groups
 
@@ -820,6 +877,8 @@ def build_table_spec(
         tertiary_groups, tertiary = build_clue_group(
             table.reward_policy, tertiary, _entry_json
         )
+    tertiary, pool_groups = _build_tertiary_pools(tertiary)
+    tertiary_groups = [*tertiary_groups, *pool_groups]
 
     standard_main, conditional_groups = _build_conditional_groups(main)
 
