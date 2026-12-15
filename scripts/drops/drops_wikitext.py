@@ -1174,10 +1174,11 @@ def parse_drop_version_names(wikitext: str) -> List[str]:
 
 DROP_TABLE_HEADING = re.compile(r"^==\s*(Drop table \d+|Drops)\s*==[ \t]*$", re.M)
 # Fallback for pages that qualify the heading ("Drops (MVP/Solo)", "Members'
-# worlds drops"). Only used when the strict heading matches nothing, so pages
-# that already parse are untouched.
+# worlds drops") or call it a "Drop table" (the Nail beast's ==Drop table==).
+# Only used when the strict heading matches nothing, so pages that already
+# parse are untouched.
 LOOSE_DROP_TABLE_HEADING = re.compile(
-    r"^==\s*([^=\n]*\bdrops\b[^=\n]*?)\s*==[ \t]*$", re.I | re.M
+    r"^==\s*([^=\n]*\bdrop(?:s|\s+table)\b[^=\n]*?)\s*==[ \t]*$", re.I | re.M
 )
 LEVEL_2_HEADING = re.compile(r"^==[^=].*==", re.M)
 DROP_VARIANT_HEADING = re.compile(r"^={3}(?!=)\s*(.+?)\s*={3}(?!=)[ \t]*$", re.M)

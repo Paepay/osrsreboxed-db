@@ -4,9 +4,9 @@
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3237,
-    "table_count": 1150,
-    "table_refs": 3269,
+    "npc_count": 3242,
+    "table_count": 1151,
+    "table_refs": 3274,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -141683,6 +141683,62 @@
       ],
       "tertiary": []
     },
+    "nail_beast": {
+      "table_id": "nail_beast",
+      "label": "Drop table",
+      "table_name": "Nail beast Drop table",
+      "wiki_page": "Nail beast",
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 10937,
+          "name": "Nail beast nails",
+          "quantity": [
+            2,
+            3
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 10976,
+          "name": "Long bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 400,
+          "rarity": 0.0025,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10977,
+          "name": "Curved bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5013,
+          "rarity": 0.0001995,
+          "section": "Tertiary"
+        }
+      ]
+    },
     "narf": {
       "table_id": "narf",
       "label": "Drops",
@@ -246635,6 +246691,33 @@
         "lost_barbarian"
       ]
     },
+    "2946": {
+      "npc_id": 2946,
+      "name": "Nail beast",
+      "cache_name": "Nail beast",
+      "wiki_page": "Nail beast",
+      "tables": [
+        "nail_beast"
+      ]
+    },
+    "2947": {
+      "npc_id": 2947,
+      "name": "Nail beast",
+      "cache_name": "Nail beast",
+      "wiki_page": "Nail beast",
+      "tables": [
+        "nail_beast"
+      ]
+    },
+    "2948": {
+      "npc_id": 2948,
+      "name": "Nail beast",
+      "cache_name": "Nail beast",
+      "wiki_page": "Nail beast",
+      "tables": [
+        "nail_beast"
+      ]
+    },
     "2954": {
       "npc_id": 2954,
       "name": "Zamorak wizard",
@@ -259624,6 +259707,24 @@
       "wiki_page": "Seagull (Icyene Graveyard)",
       "tables": [
         "seagull_icyene_graveyard"
+      ]
+    },
+    "9612": {
+      "npc_id": 9612,
+      "name": "Nail beast",
+      "cache_name": "Nail beast",
+      "wiki_page": "Nail beast",
+      "tables": [
+        "nail_beast"
+      ]
+    },
+    "9613": {
+      "npc_id": 9613,
+      "name": "Nail beast",
+      "cache_name": "Nail beast",
+      "wiki_page": "Nail beast",
+      "tables": [
+        "nail_beast"
       ]
     },
     "9614": {

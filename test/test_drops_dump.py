@@ -1793,6 +1793,40 @@ def test_gorak_level_two_tables_use_each_comma_separated_drop_version():
     assert next(row for row in exported["entries"] if row.get("shared_table") == "gem")["always"] is True
 
 
+def test_nail_beast_drop_table_heading_is_read():
+    """The Nail beast keeps its rows under ==Drop table==, not ==Drops==.
+
+    Temple Trekking's nail beasts (2946-2948, 9612, 9613) always drop big bones
+    and 2-3 nail beast nails, its only source (PaeScape/PaeScape_Issues#337).
+    """
+    import json
+    from pathlib import Path
+
+    assert drops_wikitext.LOOSE_DROP_TABLE_HEADING.search("==Drop table==\n")
+    source = json.loads(
+        (
+            Path(__file__).parents[1] / "data/monsters/monsters-wiki-page-text.json"
+        ).read_text(encoding="utf-8")
+    )["Nail beast"]
+    (table,) = drops_wikitext.parse_all_drop_tables(source)
+    assert sorted(table.npc_ids) == [2946, 2947, 2948, 9612, 9613]
+    rows = {drop.name: drop for drop in table.drops}
+    assert {"Big bones", "Nail beast nails", "Long bone", "Curved bone"} <= set(rows)
+
+    exported = drops_tables.build_table_json(
+        drops_tables.build_table_spec(
+            "Nail beast",
+            table,
+            drops_tables.ItemIdLookup(
+                [FakeItem(532, "Big bones"), FakeItem(10937, "Nail beast nails")]
+            ),
+        )
+    )
+    nails = next(row for row in exported["entries"] if row.get("item_id") == 10937)
+    assert nails["always"] is True
+    assert nails["quantity"] == [2, 3]
+
+
 def test_nechryarch_uniform_headers_bind_tables_despite_descriptive_headings():
     """Normal/Greater tables share the superior NPC; its heading is not a version name."""
     import json

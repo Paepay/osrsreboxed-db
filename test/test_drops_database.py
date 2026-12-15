@@ -145,8 +145,10 @@ def test_quantity_export_preserves_npc_mappings_and_unrelated_reward_paths():
     # A row's own dropversion splits six pages' tables by version (six more tables:
     # Goblin (Goblin Village)'s red and green goblins, for one), and leaves Damis' first
     # form and four of the Scar's lesser demons, with no row of their own, no table.
-    assert len(dump["tables"]) == 1148
-    assert len(dump["npcs"]) == 3236
+    # The Nail beast's ==Drop table== heading adds one table for five NPCs
+    # (2946-2948, 9612, 9613).
+    assert len(dump["tables"]) == 1151
+    assert len(dump["npcs"]) == 3242
     for table_id, npc_ids in (
         ("black_dragon_drop_table_wilderness", ("7861", "7862", "7863")),
         ("ice_giant_drop_table_wilderness", ("7878", "7879", "7880")),
